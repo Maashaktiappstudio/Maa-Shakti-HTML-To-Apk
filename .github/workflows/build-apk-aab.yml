@@ -571,7 +571,16 @@ jobs:
       - name: Decode keystore from GitHub Secrets
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > android/app/maa-shakti-html-to-apk-release.jks
-
+      - name: Verify keystore secret
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "Alias length: ${#KEY_ALIAS}"
+          echo "Password length: ${#KEYSTORE_PASSWORD}"
+          ls -lh android/app/maa-shakti-html-to-apk-release.jks
+          keytool -list -keystore android/app/maa-shakti-html-to-apk-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS"
+          
       - name: Update version and configure signing
         run: |
           VERSION_CODE=${{ github.run_number }}
