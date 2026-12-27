@@ -1,1 +1,14 @@
-
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.maashakti.maashaktihtmltoapk",
+      "sha256_cert_fingerprints": [
+        "F6:18:CE:56:EF:70:44:D6:9E:A4:09:BE:8A:53:19:42:32:DE:B1:56:64:7B:5E:0E:C3:76:E1:35:80:CE:AE:6E"
+      ]
+    }
+  }
+]
