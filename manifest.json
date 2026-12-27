@@ -1,8 +1,8 @@
 {
   "id": "./",
   "name": "Maa Shakti HTML To Apk",
-  "short_name": "Maa Shakti HTML To APK",
-  "description": "100% ઓફલાઇન સપોર્ટ ધરાવતી વેબ અને Android એપ્લિકેશન.",
+  "short_name": "Maa Shakti HTML To",
+  "description": "${escapeHtmlAttr(v.description)}",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
