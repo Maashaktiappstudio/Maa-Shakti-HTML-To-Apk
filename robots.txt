@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://maashaktiappstudio.github.io/Maa_Shakti_HTML_To_Apk/sitemap.xml
