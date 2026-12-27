@@ -425,6 +425,7 @@ jobs:
           import java.net.URLDecoder;
 
           public class MainActivity extends BridgeActivity {
+              private long lastBackPressedMs = 0L;
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(MswNativePlugin.class);
@@ -562,6 +563,41 @@ jobs:
                       });
                   }
               }
+
+              @Override
+              public void onBackPressed() {
+                  try {
+                      WebView wv = getBridge().getWebView();
+                      if (wv != null) {
+                          wv.evaluateJavascript("(function(){return (typeof window.__mswHandleBack === 'function') ? !!window.__mswHandleBack() : false;})()", value -> {
+                              if ("true".equals(value)) {
+                                  return;
+                              }
+                              runOnUiThread(() -> {
+                                  if (wv.canGoBack()) {
+                                      wv.goBack();
+                                      return;
+                                  }
+                                  long now = System.currentTimeMillis();
+                                  if (now - lastBackPressedMs < 2000L) {
+                                      MainActivity.super.onBackPressed();
+                                  } else {
+                                      lastBackPressedMs = now;
+                                      Toast.makeText(MainActivity.this, "બહાર નીકળવા માટે ફરી Back દબાવો", Toast.LENGTH_SHORT).show();
+                                  }
+                              });
+                          });
+                          return;
+                      }
+                  } catch (Exception ignored) {}
+                  long now = System.currentTimeMillis();
+                  if (now - lastBackPressedMs < 2000L) {
+                      super.onBackPressed();
+                  } else {
+                      lastBackPressedMs = now;
+                      Toast.makeText(this, "બહાર નીકળવા માટે ફરી Back દબાવો", Toast.LENGTH_SHORT).show();
+                  }
+              }
           }
           """
           with open(os.path.join(java_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
@@ -571,16 +607,17 @@ jobs:
       - name: Decode keystore from GitHub Secrets
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > android/app/maa-shakti-html-to-apk-release.jks
+
       - name: Verify keystore secret
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "Alias length: ${#KEY_ALIAS}"
-          echo "Password length: ${#KEYSTORE_PASSWORD}"
+          echo "KEY_ALIAS length: ${#KEY_ALIAS}"
+          echo "KEYSTORE_PASSWORD length: ${#KEYSTORE_PASSWORD}"
           ls -lh android/app/maa-shakti-html-to-apk-release.jks
           keytool -list -keystore android/app/maa-shakti-html-to-apk-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS"
-          
+
       - name: Update version and configure signing
         run: |
           VERSION_CODE=${{ github.run_number }}
