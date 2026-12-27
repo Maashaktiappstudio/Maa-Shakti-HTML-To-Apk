@@ -617,6 +617,7 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk "dist/Maa-Shakti-HTML-To-Apk-v${VERSION_NAME}.apk"
           cp android/app/build/outputs/bundle/release/app-release.aab "dist/Maa-Shakti-HTML-To-Apk-v${VERSION_NAME}.aab"
+          (cd www && zip -r "../dist/Maa-Shakti-HTML-To-Apk-web-v${VERSION_NAME}.zip" .)
           ls -lh dist/
 
       - name: Create GitHub Release and upload APK & AAB
@@ -628,7 +629,10 @@ jobs:
             ઓટોમેટિક બિલ્ડ (GitHub Actions) દ્વારા તૈયાર થયેલ Signed Release APK અને AAB ફાઈલો:
             - **APK:** સીધા Android ફોનમાં ઇન્સ્ટોલ કરવા માટે
             - **AAB:** Google Play Store પર અપલોડ કરવા માટે
+            - **ZIP:** વેબ એપ / બધી PWA ફાઈલોનું રેડી બંડલ
           files: |
             dist/*.apk
             dist/*.aab
+            dist/*.zip
           fail_on_unmatched_files: true
+
