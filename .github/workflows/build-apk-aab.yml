@@ -167,8 +167,14 @@ jobs:
               '                android:resource="@xml/file_paths" />\n'
               '        </provider>'
           )
+          manifest_changed = False
+          if "enableOnBackInvokedCallback" not in xml:
+              xml = xml.replace("<application", "<application android:enableOnBackInvokedCallback=\"false\"", 1)
+              manifest_changed = True
           if "androidx.core.content.FileProvider" not in xml:
               xml = xml.replace("</application>", provider_block + "\n    </application>", 1)
+              manifest_changed = True
+          if manifest_changed:
               with open(manifest_path, "w", encoding="utf-8") as f:
                   f.write(xml)
 
@@ -417,6 +423,7 @@ jobs:
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.widget.Toast;
+          import androidx.activity.OnBackPressedCallback;
           import androidx.core.content.FileProvider;
           import com.getcapacitor.BridgeActivity;
           import java.io.File;
@@ -426,10 +433,32 @@ jobs:
 
           public class MainActivity extends BridgeActivity {
               private long lastBackPressedMs = 0L;
+              private OnBackPressedCallback mswBackCallback;
+
+              private void attachMswBackOnTop() {
+                  if (mswBackCallback != null) {
+                      mswBackCallback.remove();
+                  }
+                  mswBackCallback = new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          handleMswBack();
+                      }
+                  };
+                  getOnBackPressedDispatcher().addCallback(this, mswBackCallback);
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  getWindow().getDecorView().post(this::attachMswBackOnTop);
+              }
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(MswNativePlugin.class);
                   super.onCreate(savedInstanceState);
+
+                  attachMswBackOnTop();
 
                   WebView webView = getBridge().getWebView();
                   webView.addJavascriptInterface(new DownloadBridge(), "AndroidDownloadBridge");
@@ -564,23 +593,23 @@ jobs:
                   }
               }
 
-              @Override
-              public void onBackPressed() {
+              private void handleMswBack() {
                   try {
-                      WebView wv = getBridge().getWebView();
+                      WebView wv = getBridge() != null ? getBridge().getWebView() : null;
                       if (wv != null) {
-                          wv.evaluateJavascript("(function(){return (typeof window.__mswHandleBack === 'function') ? !!window.__mswHandleBack() : false;})()", value -> {
-                              if ("true".equals(value)) {
+                          wv.evaluateJavascript("(function(){try{if(typeof window.__mswHandleBack!=='function')return 'NONE';return window.__mswHandleBack()?'HANDLED':'EXIT';}catch(e){return 'NONE';}})()", value -> {
+                              if (value != null && value.contains("HANDLED")) {
                                   return;
                               }
+                              final boolean isExitReady = (value != null && value.contains("EXIT"));
                               runOnUiThread(() -> {
-                                  if (wv.canGoBack()) {
+                                  if (!isExitReady && wv.canGoBack()) {
                                       wv.goBack();
                                       return;
                                   }
                                   long now = System.currentTimeMillis();
-                                  if (now - lastBackPressedMs < 2000L) {
-                                      MainActivity.super.onBackPressed();
+                                  if (now - lastBackPressedMs < 2500L) {
+                                      finish();
                                   } else {
                                       lastBackPressedMs = now;
                                       Toast.makeText(MainActivity.this, "બહાર નીકળવા માટે ફરી Back દબાવો", Toast.LENGTH_SHORT).show();
@@ -591,12 +620,17 @@ jobs:
                       }
                   } catch (Exception ignored) {}
                   long now = System.currentTimeMillis();
-                  if (now - lastBackPressedMs < 2000L) {
-                      super.onBackPressed();
+                  if (now - lastBackPressedMs < 2500L) {
+                      finish();
                   } else {
                       lastBackPressedMs = now;
                       Toast.makeText(this, "બહાર નીકળવા માટે ફરી Back દબાવો", Toast.LENGTH_SHORT).show();
                   }
+              }
+
+              @Override
+              public void onBackPressed() {
+                  handleMswBack();
               }
           }
           """
