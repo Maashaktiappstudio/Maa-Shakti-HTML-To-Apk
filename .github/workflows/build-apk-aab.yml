@@ -466,16 +466,28 @@ jobs:
                       @Override
                       public void onDownloadStart(String url, String userAgent, String contentDisposition,
                                                     String mimetype, long contentLength) {
-                          String filename = "backup.json";
+                          String fallbackName = "backup.json";
+                          if (mimetype != null) {
+                              String mt = mimetype.toLowerCase();
+                              if (mt.contains("zip")) fallbackName = "app-project.zip";
+                              else if (mt.contains("csv")) fallbackName = "export.csv";
+                              else if (mt.contains("pdf")) fallbackName = "document.pdf";
+                              else if (mt.contains("png")) fallbackName = "image.png";
+                              else if (mt.contains("html")) fallbackName = "page.html";
+                              else if (mt.contains("text/plain")) fallbackName = "notes.txt";
+                          }
+                          String filename = fallbackName;
                           if (contentDisposition != null && contentDisposition.contains("filename=")) {
                               String part = contentDisposition.split("filename=")[1];
-                              filename = part.replace("\\\"", "").replace(";", "").trim();
+                              String parsedName = part.replace("\\\"", "").replace(";", "").trim();
+                              if (!parsedName.isEmpty()) filename = parsedName;
                           }
                           if (url.startsWith("data:")) {
                               saveDataUrlToDownloads(url, filename, mimetype);
                           } else if (url.startsWith("blob:")) {
                               String safeName = filename.replace("'", "");
-                              String js = "(function(){fetch('" + url + "').then(r=>r.text()).then(t=>{AndroidDownloadBridge.saveText('" + safeName + "', t);});})();";
+                              String safeMime = (mimetype == null ? "application/octet-stream" : mimetype).replace("'", "");
+                              String js = "(function(){fetch('" + url + "').then(function(r){return r.blob();}).then(function(b){var fr=new FileReader();fr.onload=function(){var res=String(fr.result||'');var idx=res.indexOf(',');if(idx!==-1){if(AndroidDownloadBridge.saveBase64){AndroidDownloadBridge.saveBase64('" + safeName + "',res.slice(idx+1),b.type||'" + safeMime + "');}else{AndroidDownloadBridge.saveText('" + safeName + "',res.slice(idx+1));}}};fr.readAsDataURL(b);});})();";
                               webView.evaluateJavascript(js, null);
                           }
                       }
@@ -498,8 +510,17 @@ jobs:
               }
 
               private void writeBytesToDownloads(String filename, byte[] bytes, String mimeType) {
-                  String resolvedMime = (mimeType == null || mimeType.trim().isEmpty())
-                          ? (filename.endsWith(".csv") ? "text/csv" : "application/json")
+                  String lowerName = filename == null ? "" : filename.toLowerCase();
+                  String fallbackMime = lowerName.endsWith(".zip") ? "application/zip"
+                          : lowerName.endsWith(".csv") ? "text/csv"
+                          : lowerName.endsWith(".pdf") ? "application/pdf"
+                          : lowerName.endsWith(".png") ? "image/png"
+                          : (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) ? "image/jpeg"
+                          : lowerName.endsWith(".html") ? "text/html"
+                          : lowerName.endsWith(".txt") ? "text/plain"
+                          : "application/json";
+                  String resolvedMime = (mimeType == null || mimeType.trim().isEmpty() || mimeType.equals("application/octet-stream"))
+                          ? fallbackMime
                           : mimeType;
                   try {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -546,6 +567,21 @@ jobs:
                           writeBytesToDownloads(cleanName, content.getBytes("UTF-8"),
                                   cleanName.endsWith(".csv") ? "text/csv" : "application/json");
                       } catch (Exception ignored) {}
+                  }
+
+                  @JavascriptInterface
+                  public void saveBase64(String filename, String base64Data, String mimeType) {
+                      try {
+                          String cleanName = (filename == null || filename.trim().isEmpty()) ? "app-project.zip" : filename.trim();
+                          if (base64Data == null || base64Data.isEmpty()) return;
+                          String cleanB64 = base64Data;
+                          int comma = cleanB64.indexOf(',');
+                          if (comma != -1) cleanB64 = cleanB64.substring(comma + 1);
+                          byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
+                          writeBytesToDownloads(cleanName, bytes, mimeType);
+                      } catch (Exception e) {
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "ફાઈલ સેવ કરવામાં ભૂલ આવી", Toast.LENGTH_SHORT).show());
+                      }
                   }
 
                   @JavascriptInterface
