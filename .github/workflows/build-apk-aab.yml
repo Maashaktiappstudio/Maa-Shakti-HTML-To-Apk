@@ -168,6 +168,35 @@ jobs:
               '        </provider>'
           )
           manifest_changed = False
+          required_perms = [
+              ("android.permission.INTERNET", None),
+              ("android.permission.ACCESS_NETWORK_STATE", None),
+              ("android.permission.RECORD_AUDIO", None),
+              ("android.permission.CAMERA", None),
+              ("android.permission.READ_EXTERNAL_STORAGE", "32"),
+              ("android.permission.WRITE_EXTERNAL_STORAGE", "29"),
+              ("android.permission.READ_MEDIA_IMAGES", None),
+              ("android.permission.VIBRATE", None),
+              ("android.permission.POST_NOTIFICATIONS", None),
+              ("android.permission.ACCESS_COARSE_LOCATION", None),
+              ("android.permission.ACCESS_FINE_LOCATION", None),
+          ]
+          for perm_name, max_sdk in required_perms:
+              if perm_name not in xml:
+                  if max_sdk:
+                      perm_tag = f'    <uses-permission android:name="{perm_name}" android:maxSdkVersion="{max_sdk}" />'
+                  else:
+                      perm_tag = f'    <uses-permission android:name="{perm_name}" />'
+                  xml = xml.replace("<application", perm_tag + "\n    <application", 1)
+                  manifest_changed = True
+          if "android.hardware.camera" not in xml:
+              cam_feat = '    <uses-feature android:name="android.hardware.camera" android:required="false" />'
+              xml = xml.replace("<application", cam_feat + "\n    <application", 1)
+              manifest_changed = True
+          if "android.hardware.location.gps" not in xml:
+              gps_feat = '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />'
+              xml = xml.replace("<application", gps_feat + "\n    <application", 1)
+              manifest_changed = True
           if "enableOnBackInvokedCallback" not in xml:
               xml = xml.replace("<application", "<application android:enableOnBackInvokedCallback=\"false\"", 1)
               manifest_changed = True
@@ -195,6 +224,7 @@ jobs:
           import android.print.PrintDocumentAdapter;
           import android.print.PrintManager;
           import android.provider.MediaStore;
+          import android.speech.RecognizerIntent;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import androidx.core.content.FileProvider;
@@ -398,6 +428,40 @@ jobs:
                           call.reject("Share failed: " + e.getMessage());
                       }
                   });
+              }
+
+              @PluginMethod
+              public void startVoiceInput(PluginCall call) {
+                  String lang = call.getString("lang", "gu-IN");
+                  Activity activity = getActivity();
+                  if (activity == null) {
+                      call.reject("Activity not available");
+                      return;
+                  }
+                  Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                  intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "ગુજરાતીમાં બોલો...");
+                  try {
+                      startActivityForResult(call, intent, "voiceResultCallback");
+                  } catch (Exception e) {
+                      call.reject("Voice input unavailable: " + e.getMessage());
+                  }
+              }
+
+              @com.getcapacitor.annotation.ActivityCallback
+              private void voiceResultCallback(PluginCall call, androidx.activity.result.ActivityResult result) {
+                  if (call == null) return;
+                  Intent data = result.getData();
+                  if (result.getResultCode() == Activity.RESULT_OK && data != null) {
+                      java.util.ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                      String transcript = (matches != null && !matches.isEmpty()) ? matches.get(0) : "";
+                      JSObject ret = new JSObject();
+                      ret.put("transcript", transcript);
+                      call.resolve(ret);
+                  } else {
+                      call.reject("Voice cancelled or no speech");
+                  }
               }
           }
           """
@@ -691,7 +755,7 @@ jobs:
       - name: Update version and configure signing
         run: |
           VERSION_CODE=${{ github.run_number }}
-          VERSION_NAME="1.0.${{ github.run_number }}"
+          VERSION_NAME="1.1.${{ github.run_number }}"
           sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"$VERSION_NAME\"/" android/app/build.gradle
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
