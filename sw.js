@@ -2,7 +2,7 @@
 // Service Worker: Maa Shakti HTML To Apk (100% Offline-First)
 // એપ ઇન્સ્ટોલ કર્યા પછી ઇન્ટરનેટ વગર સંપૂર્ણ ચાલે તે માટે
 // ============================================================================
-const CACHE_VERSION = 'maa-shakti-html-to-apk-offline-v1';
+const CACHE_VERSION = 'maa-shakti-html-to-apk-offline-v2';
 const CORE_ASSETS = [
   './',
   './index.html',

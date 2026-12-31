@@ -1,7 +1,7 @@
 {
   "id": "./",
   "name": "Maa Shakti HTML To Apk",
-  "short_name": "Maa Shakti HTML To",
+  "short_name": "Maa Shakti HTML To Apk",
   "description": "${escapeHtmlAttr(v.description)}",
   "start_url": "./index.html",
   "scope": "./",
