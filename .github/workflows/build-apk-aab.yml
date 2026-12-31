@@ -173,13 +173,12 @@ jobs:
               ("android.permission.ACCESS_NETWORK_STATE", None),
               ("android.permission.RECORD_AUDIO", None),
               ("android.permission.CAMERA", None),
+              ("android.permission.ACCESS_COARSE_LOCATION", None),
+              ("android.permission.ACCESS_FINE_LOCATION", None),
               ("android.permission.READ_EXTERNAL_STORAGE", "32"),
               ("android.permission.WRITE_EXTERNAL_STORAGE", "29"),
               ("android.permission.READ_MEDIA_IMAGES", None),
-              ("android.permission.VIBRATE", None),
               ("android.permission.POST_NOTIFICATIONS", None),
-              ("android.permission.ACCESS_COARSE_LOCATION", None),
-              ("android.permission.ACCESS_FINE_LOCATION", None),
           ]
           for perm_name, max_sdk in required_perms:
               if perm_name not in xml:
@@ -189,14 +188,15 @@ jobs:
                       perm_tag = f'    <uses-permission android:name="{perm_name}" />'
                   xml = xml.replace("<application", perm_tag + "\n    <application", 1)
                   manifest_changed = True
-          if "android.hardware.camera" not in xml:
-              cam_feat = '    <uses-feature android:name="android.hardware.camera" android:required="false" />'
-              xml = xml.replace("<application", cam_feat + "\n    <application", 1)
-              manifest_changed = True
-          if "android.hardware.location.gps" not in xml:
-              gps_feat = '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />'
-              xml = xml.replace("<application", gps_feat + "\n    <application", 1)
-              manifest_changed = True
+          required_features = [
+              "android.hardware.camera",
+              "android.hardware.location.gps",
+          ]
+          for feat_name in required_features:
+              if feat_name not in xml:
+                  feat_tag = f'    <uses-feature android:name="{feat_name}" android:required="false" />'
+                  xml = xml.replace("<application", feat_tag + "\n    <application", 1)
+                  manifest_changed = True
           if "enableOnBackInvokedCallback" not in xml:
               xml = xml.replace("<application", "<application android:enableOnBackInvokedCallback=\"false\"", 1)
               manifest_changed = True
@@ -755,7 +755,7 @@ jobs:
       - name: Update version and configure signing
         run: |
           VERSION_CODE=${{ github.run_number }}
-          VERSION_NAME="1.1.${{ github.run_number }}"
+          VERSION_NAME="1.0.${{ github.run_number }}"
           sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"$VERSION_NAME\"/" android/app/build.gradle
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
